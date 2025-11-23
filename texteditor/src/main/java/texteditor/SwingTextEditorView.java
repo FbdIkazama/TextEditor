@@ -1,0 +1,63 @@
+package texteditor;
+
+import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
+
+import java.awt.*;
+import java.awt.event.ActionListener;
+
+/* This class handles the UI of the text editor */
+public class SwingTextEditorView extends JFrame implements ViewEditor {
+    private JTextArea textArea;
+    private JMenuBar menuBar;
+    private JMenu menu;
+    private JMenuItem saveOption;
+
+    public SwingTextEditorView() {
+        super("Java Editor");
+        setSize(600, 400);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        textArea = new JTextArea();
+        menuBar = new JMenuBar();
+        menu = new JMenu("File");
+        saveOption = new JMenuItem("Save");
+
+        JScrollPane scrollPane = new JScrollPane(textArea);
+        add(scrollPane, BorderLayout.CENTER);
+
+        menuBar.add(menu);
+        menu.add(saveOption);
+
+        setJMenuBar(menuBar);
+        setVisible(true);
+    }
+
+    /* Shows the current text saved in TextModel */
+    @Override
+    public void setText(String text) {
+        textArea.setText(text);
+    }
+
+    /* Handles the file choosing window, returns null pointer if Cancel is pressed */
+    public String chooseFile() {
+        JFileChooser chooser = new JFileChooser();
+
+        FileNameExtensionFilter filter = new FileNameExtensionFilter(
+        "TXT file", "txt");
+        chooser.setFileFilter(filter);
+
+        int returnVal = chooser.showSaveDialog(this);
+        if (returnVal == JFileChooser.APPROVE_OPTION) {
+            System.out.println("You chose to save this file: " +
+            chooser.getSelectedFile().getName());
+            return chooser.getSelectedFile().getAbsolutePath();
+        }
+        return null;
+    }
+
+    /* Add a new listener that reacts on file saving */
+    public void setSaveListener(ActionListener saveListener) {
+        this.saveOption.addActionListener(saveListener);
+    }
+}
