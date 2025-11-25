@@ -1,24 +1,26 @@
-package main.java.texteditor;
+package texteditor;
 
-import texteditor.TextCommand;
-import texteditor.TextModel;
-import texteditor.ViewEditor;
+import java.io.File;
 
 public class OpenTextCommand implements TextCommand {
     private TextModel model;
+    private EditorController controller;
     private ViewEditor editor;
 
-    OpenTextCommand(TextModel model, ViewEditor editor) {
-        this.editor = editor;
+    OpenTextCommand(TextModel model, EditorController controller, ViewEditor editor) {
+        this.controller = controller;
         this.model = model;
+        this.editor = editor;
     }
 
-    public void execute() {
-        String fileToOpen = editor.chooseFile();
-
-        if (fileToOpen != null) {
-            model.setFile(File(fileToOpen));
-            model.setText();
+    public void execute(String action) {
+        String fileToOpenString = editor.chooseFile(action);
+        
+        if (fileToOpenString != null) {
+            File fileToOpen = new File(fileToOpenString);
+            model.setFile(fileToOpen);
+            model.setText(model.readFile(fileToOpen));
+            controller.changeText(model.getText());
         }
     }
 }

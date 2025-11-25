@@ -1,6 +1,8 @@
 package texteditor;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import java.awt.*;
@@ -40,22 +42,26 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     }
 
     /* Shows the current text saved in TextModel */
-    @Override
     public void setText(String text) {
         textArea.setText(text);
     }
 
+    /* Get the current text in JTextArea */
+    public String getText() {
+        return this.textArea.getText();
+    }
+
     /* Handles the file choosing window, returns null pointer if Cancel is pressed */
-    public String chooseFile() {
+    public String chooseFile(String action) {
         JFileChooser chooser = new JFileChooser();
 
         FileNameExtensionFilter filter = new FileNameExtensionFilter(
         "TXT file", "txt");
         chooser.setFileFilter(filter);
 
-        int returnVal = chooser.showSaveDialog(this);
+        int returnVal = (action.equals("save")) ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
         if (returnVal == JFileChooser.APPROVE_OPTION) {
-            System.out.println("You chose to save this file: " +
+            System.out.println("You choosed this file: " +
             chooser.getSelectedFile().getName());
             return chooser.getSelectedFile().getAbsolutePath();
         }
@@ -70,5 +76,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     /* Add a new listener that reacts on file opening */
     public void setOpenListener(ActionListener openListener) {
         this.openOption.addActionListener(openListener);
+    }
+
+    /* Add a listener that reacts on text area changes */
+    public void setAreaChangeListener(DocumentListener changeListener) {
+        this.textArea.getDocument().addDocumentListener(changeListener);
     }
 }

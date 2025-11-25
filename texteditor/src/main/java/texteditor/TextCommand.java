@@ -1,5 +1,5 @@
 package texteditor;
 
 public interface TextCommand {
-    public void execute();
+    public void execute(String action);
 }

@@ -1,6 +1,8 @@
 package texteditor;
 
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 
@@ -26,5 +28,25 @@ public class TextModel {
         } catch (IOException e) {
             e.printStackTrace();
         }
+    }
+
+    public String readFile(File fileToRead) {
+        int c;
+        StringBuilder fileString = new StringBuilder();
+
+        try {
+            FileReader reader = new FileReader(fileToRead);
+            while ((c = reader.read()) != -1) {
+                fileString.append((char)c);
+            }
+
+            reader.close();
+        } catch (FileNotFoundException e) {
+            System.out.println("File not found");
+        } catch (IOException ioException) {
+            System.out.println("Failed to read the file");
+        }
+
+        return fileString.toString();
     }
 }
