@@ -10,8 +10,10 @@ public class EditorController {
         this.window = editor;
         this.model = model;
         this.saveCommand = new SaveTextCommand(model, editor);
+        this.openCommand = new OpenTextCommand(model, editor);
 
         window.setSaveListener(event -> saveCommand.execute());
+        window.setOpenListener(event -> openCommand.execute());
     }
 
     public void changeText(String text) {

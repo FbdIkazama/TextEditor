@@ -11,7 +11,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     private JTextArea textArea;
     private JMenuBar menuBar;
     private JMenu menu;
+
+    /* File Menu options */
     private JMenuItem saveOption;
+    private JMenuItem openOption;
 
     public SwingTextEditorView() {
         super("Java Editor");
@@ -21,6 +24,8 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         textArea = new JTextArea();
         menuBar = new JMenuBar();
         menu = new JMenu("File");
+
+        openOption = new JMenuItem("Open file");
         saveOption = new JMenuItem("Save");
 
         JScrollPane scrollPane = new JScrollPane(textArea);
@@ -28,6 +33,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
 
         menuBar.add(menu);
         menu.add(saveOption);
+        menu.add(openOption);
 
         setJMenuBar(menuBar);
         setVisible(true);
@@ -59,5 +65,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     /* Add a new listener that reacts on file saving */
     public void setSaveListener(ActionListener saveListener) {
         this.saveOption.addActionListener(saveListener);
+    }
+
+    /* Add a new listener that reacts on file opening */
+    public void setOpenListener(ActionListener openListener) {
+        this.openOption.addActionListener(openListener);
     }
 }
