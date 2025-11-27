@@ -6,6 +6,8 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 
+import main.java.texteditor.TextMemento;
+
 public class TextModel {
     private String currentText;
     private File currentFile;
@@ -48,5 +50,13 @@ public class TextModel {
         }
 
         return fileString.toString();
+    }
+
+    public TextMemento takeSnapshot() {
+        return new TextMemento(currentText);
+    }
+
+    public void restoreFromSnapshot(TextMemento memento) {
+        setText(memento.getTextState());
     }
 }
