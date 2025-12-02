@@ -1,12 +1,14 @@
 package texteditor;
 
 import javax.swing.*;
-import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
+import java.io.File;
 
 /* This class handles the UI of the text editor */
 public class SwingTextEditorView extends JFrame implements ViewEditor {
@@ -17,6 +19,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     /* File Menu options */
     private JMenuItem saveOption;
     private JMenuItem openOption;
+
+    /* Undo e Redo key items */
+    private JMenuItem redoItem;
+    private JMenuItem undoItem;
 
     public SwingTextEditorView() {
         super("Java Editor");
@@ -30,14 +36,22 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         openOption = new JMenuItem("Open file");
         saveOption = new JMenuItem("Save");
 
+        redoItem = new JMenuItem("Redo");
+        undoItem = new JMenuItem("Undo");
+
         JScrollPane scrollPane = new JScrollPane(textArea);
         add(scrollPane, BorderLayout.CENTER);
 
         menuBar.add(menu);
         menu.add(saveOption);
         menu.add(openOption);
+        menu.add(redoItem);
+        menu.add(undoItem);
 
         setJMenuBar(menuBar);
+
+        undoItem.setEnabled(false);
+        redoItem.setEnabled(false);
         setVisible(true);
     }
 
@@ -58,6 +72,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         FileNameExtensionFilter filter = new FileNameExtensionFilter(
         "TXT file", "txt");
         chooser.setFileFilter(filter);
+        chooser.setCurrentDirectory(new File(System.getProperty("user.home")));
 
         int returnVal = (action.equals("save")) ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
         if (returnVal == JFileChooser.APPROVE_OPTION) {
@@ -81,5 +96,27 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     /* Add a listener that reacts on text area changes */
     public void setAreaChangeListener(DocumentListener changeListener) {
         this.textArea.getDocument().addDocumentListener(changeListener);
+    }
+
+    /* Add a listener that reacts on Ctrl + z keys to perform undo */
+    public void setUndoListener(ActionListener undoListener) {
+        this.undoItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Z, ActionEvent.CTRL_MASK));
+        this.undoItem.addActionListener(undoListener);
+    }
+
+    /* Add a listener that reacts on Ctrl + y keys to perform redo */
+    public void setRedoListener(ActionListener redoListener) {
+        this.redoItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Y, ActionEvent.CTRL_MASK));
+        this.redoItem.addActionListener(redoListener);
+    }
+
+    /* Called on undo. Changes the state accordingly to history currIndex */
+    public void changeUndoState(boolean currState) {
+        undoItem.setEnabled(currState);
+    }
+
+    /* Called on redo. Changes the state accordingly to history currIndex */
+    public void changeRedoState(boolean currState) {
+        redoItem.setEnabled(currState);
     }
 }

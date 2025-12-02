@@ -11,4 +11,8 @@ public interface ViewEditor {
     void setSaveListener(ActionListener saveListener);
     void setOpenListener(ActionListener openListener);
     void setAreaChangeListener(DocumentListener changeListener);
+    void setUndoListener(ActionListener undoListener);
+    void setRedoListener(ActionListener redoListener);
+    void changeUndoState(boolean currState);
+    void changeRedoState(boolean currState);
 }

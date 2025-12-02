@@ -1,4 +1,4 @@
-package main.java.texteditor;
+package texteditor;
 
 public class TextMemento {
     private final String textState;

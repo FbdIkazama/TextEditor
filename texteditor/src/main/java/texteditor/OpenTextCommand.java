@@ -13,7 +13,7 @@ public class OpenTextCommand implements TextCommand {
         this.editor = editor;
     }
 
-    public void execute(String action) {
+    public boolean execute(String action) {
         String fileToOpenString = editor.chooseFile(action);
         
         if (fileToOpenString != null) {

@@ -6,10 +6,8 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 
-import main.java.texteditor.TextMemento;
-
 public class TextModel {
-    private String currentText;
+    private String currentText = "";
     private File currentFile;
 
     public String getText() { return currentText; }

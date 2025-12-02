@@ -8,7 +8,6 @@ public class Main {
         SaveTextCommand saveCommand = new SaveTextCommand(textModel, swingEditor);
 
         controller.init(swingEditor, textModel);
-        controller.changeText("Primo editor");
         //saveCommand.execute();
 
     }

@@ -6,6 +6,9 @@ import javax.swing.event.DocumentListener;
 public class EditorController {
     private static EditorController instance;
 
+    private HistoryCaretaker history = new HistoryCaretaker();
+    private boolean isRestoring = false;
+
     private ViewEditor window;
     private TextModel model;
     private SaveTextCommand saveCommand;
@@ -28,31 +31,59 @@ public class EditorController {
         this.saveCommand = new SaveTextCommand(model, editor);
         this.openCommand = new OpenTextCommand(model, this, editor);
 
+        history.addState(new TextMemento(""));
+
         window.setSaveListener(event -> saveCommand.execute("save"));
-        window.setOpenListener(event -> openCommand.execute("open"));
+        window.setOpenListener(event -> {
+            if (openCommand.execute("open")) {
+                
+            }});
         window.setAreaChangeListener(new DocumentListener() {
-            @Override
-            public void changedUpdate(DocumentEvent event){
-                String text = editor.getText();
-                model.setText(text);
+            public void update() {
+                if (!isRestoring) {
+                    model.setText(window.getText());
+                    history.addState(model.takeSnapshot());
+                    updateState();
+                }
             }
+        
+            @Override public void changedUpdate(DocumentEvent event) {update();}
+            @Override public void insertUpdate(DocumentEvent event) {update();}
+            @Override public void removeUpdate(DocumentEvent event) {update();}
+        });
+        window.setUndoListener(event -> onUndoRedo("undo"));
+        window.setRedoListener(event -> onUndoRedo("redo"));  
 
-            @Override
-            public void insertUpdate(DocumentEvent event) {
-                String text = editor.getText();
-                model.setText(text); 
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent event) {
-                String text = editor.getText();
-                model.setText(text);
-            }
-        }); 
+        updateState();
     }
 
+    /* Set new text on TextModel and SwingTextEditorView */
     public void changeText(String text) {
         window.setText(text);
         model.setText(text);
+    }
+
+    /* The buttons' state must always be updated. No matter the exceptions being raised, the restoring state must be set to false at the end */
+    public void onUndoRedo(String type) {
+        TextMemento memento = null;
+        if (type.equals("undo")) memento = history.undo();
+        else if (type.equals("redo")) memento = history.redo();
+
+        if (memento != null) {
+            try {
+                isRestoring = true;
+                model.restoreFromSnapshot(memento);
+                window.setText(memento.getTextState());
+            } finally {
+                isRestoring = false;
+                updateState(); 
+            }
+        }
+    }
+
+    /* Updates the undo/redo state each time a change occurs */
+    public void updateState() {
+        window.changeUndoState(history.hasPrev());
+        window.changeRedoState(history.hasNext());
     }
 }
