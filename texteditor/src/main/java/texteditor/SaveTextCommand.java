@@ -12,7 +12,7 @@ public class SaveTextCommand implements TextCommand {
     }
 
     /* Calls dir choosing method from view editor class if the file has never been saved */
-    public void execute(String action) {
+    public boolean execute(String action) {
         File fileToSave = textModel.getFile();
 
         if (fileToSave == null) {
@@ -20,9 +20,13 @@ public class SaveTextCommand implements TextCommand {
             if (choosedFile != null) {
                 fileToSave = new File((choosedFile.endsWith(".txt")) ? choosedFile : choosedFile + ".txt");
                 textModel.setFile(fileToSave);
+            } else {
+                return false;
             }
         }
 
-        if (fileToSave != null) textModel.writeFile(fileToSave);
+        textModel.writeFile(fileToSave);
+        textModel.changeModFlag(false);
+        return true;
     }
 }

@@ -1,5 +1,6 @@
 package texteditor;
 
+import javax.swing.JOptionPane;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
@@ -35,8 +36,16 @@ public class EditorController {
 
         window.setSaveListener(event -> saveCommand.execute("save"));
         window.setOpenListener(event -> {
+            if (model.getModFlag()) {
+                int choice = JOptionPane.showConfirmDialog(null, "Do you want to save before opening a new file?", "Unsaved work", 
+                    JOptionPane.YES_NO_CANCEL_OPTION);
+                if (choice == 1) {saveCommand.execute("save");}
+                if (choice == 3) return;
+            }
             if (openCommand.execute("open")) {
-                
+                history.clear();
+                history.addState(model.takeSnapshot());
+                updateState();
             }});
         window.setAreaChangeListener(new DocumentListener() {
             public void update() {
@@ -45,6 +54,7 @@ public class EditorController {
                     history.addState(model.takeSnapshot());
                     updateState();
                 }
+                model.changeModFlag(true);
             }
         
             @Override public void changedUpdate(DocumentEvent event) {update();}
@@ -74,6 +84,7 @@ public class EditorController {
                 isRestoring = true;
                 model.restoreFromSnapshot(memento);
                 window.setText(memento.getTextState());
+                model.changeModFlag(true);
             } finally {
                 isRestoring = false;
                 updateState(); 

@@ -13,6 +13,7 @@ public class OpenTextCommand implements TextCommand {
         this.editor = editor;
     }
 
+    /* Chooses the file to open and overwrites the previous text model state */
     public boolean execute(String action) {
         String fileToOpenString = editor.chooseFile(action);
         
@@ -21,6 +22,9 @@ public class OpenTextCommand implements TextCommand {
             model.setFile(fileToOpen);
             model.setText(model.readFile(fileToOpen));
             controller.changeText(model.getText());
+            model.changeModFlag(false);
+            return true;
         }
+        return false;
     }
 }

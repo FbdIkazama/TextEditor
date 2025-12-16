@@ -19,6 +19,8 @@
         <version>5</version>
         <scope>test</scope>
     </dependency>
-
+    <build>
+        <sourceDirectory>src/main/java</sourceDirectory>
+    </build>
 
 </project>

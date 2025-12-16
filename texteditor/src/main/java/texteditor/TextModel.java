@@ -10,6 +10,8 @@ public class TextModel {
     private String currentText = "";
     private File currentFile;
 
+    private boolean isModified = false;
+
     public String getText() { return currentText; }
     public void setText(String text) { this.currentText = text; }
 
@@ -56,5 +58,13 @@ public class TextModel {
 
     public void restoreFromSnapshot(TextMemento memento) {
         setText(memento.getTextState());
+    }
+
+    public void changeModFlag(boolean status) {
+        this.isModified = status;
+    }
+
+    public boolean getModFlag() {
+        return this.isModified;
     }
 }
