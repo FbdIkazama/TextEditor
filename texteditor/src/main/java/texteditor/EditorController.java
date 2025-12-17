@@ -1,4 +1,4 @@
-package texteditor;
+
 
 import javax.swing.JOptionPane;
 import javax.swing.event.DocumentEvent;
@@ -14,6 +14,7 @@ public class EditorController {
     private TextModel model;
     private SaveTextCommand saveCommand;
     private OpenTextCommand openCommand;
+    private ClipboardCommand clipBoardCommand;
 
     private EditorController() {}
 
@@ -31,16 +32,35 @@ public class EditorController {
         this.model = model;
         this.saveCommand = new SaveTextCommand(model, editor);
         this.openCommand = new OpenTextCommand(model, this, editor);
+        this.clipBoardCommand = new ClipboardCommand(model, editor);
 
         history.addState(new TextMemento(""));
 
+        window.setNewFileListener(event -> {
+            if (model.getModFlag()) {
+                int choice = JOptionPane.showConfirmDialog(null, "Do you want to save before opening a new file?", "Unsaved work", 
+                    JOptionPane.YES_NO_CANCEL_OPTION);
+                if (choice == JOptionPane.YES_OPTION) {if (!saveCommand.execute("save")) return;}
+                else if (choice == JOptionPane.CANCEL_OPTION) return;
+            }
+
+            history.clear();
+            changeText("");
+            history.addState(model.takeSnapshot());
+            updateState();
+        });
+
+        window.setCopyListener(event -> clipBoardCommand.execute("copy"));
+        window.setPasteListener(event -> clipBoardCommand.execute("paste"));
+        window.setCutListener(event -> clipBoardCommand.execute("cut"));
         window.setSaveListener(event -> saveCommand.execute("save"));
+        window.setSaveAsListener(event -> saveCommand.execute("save as"));
         window.setOpenListener(event -> {
             if (model.getModFlag()) {
                 int choice = JOptionPane.showConfirmDialog(null, "Do you want to save before opening a new file?", "Unsaved work", 
                     JOptionPane.YES_NO_CANCEL_OPTION);
-                if (choice == 1) {saveCommand.execute("save");}
-                if (choice == 3) return;
+                if (choice == JOptionPane.YES_OPTION) {if (!saveCommand.execute("save")) return;}
+                else if (choice == JOptionPane.CANCEL_OPTION) return;
             }
             if (openCommand.execute("open")) {
                 history.clear();

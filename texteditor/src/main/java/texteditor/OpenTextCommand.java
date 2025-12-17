@@ -1,4 +1,4 @@
-package texteditor;
+
 
 import java.io.File;
 
@@ -23,6 +23,7 @@ public class OpenTextCommand implements TextCommand {
             model.setText(model.readFile(fileToOpen));
             controller.changeText(model.getText());
             model.changeModFlag(false);
+            editor.setTitle(model.getFile().getName() + " - JTextEditor");
             return true;
         }
         return false;

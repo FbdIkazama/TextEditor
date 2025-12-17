@@ -1,4 +1,4 @@
-package texteditor;
+
 
 import javax.swing.*;
 import javax.swing.event.DocumentListener;
@@ -15,26 +15,39 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     private JTextArea textArea;
     private JMenuBar menuBar;
     private JMenu menu;
+    private JMenu modifyMenu;
 
     /* File Menu options */
+    private JMenuItem newFileOption;
     private JMenuItem saveOption;
     private JMenuItem openOption;
+    private JMenuItem saveAsOption;
+    private JMenuItem copyOption;
+    private JMenuItem pasteOption;
+    private JMenuItem cutOption;
 
     /* Undo e Redo key items */
     private JMenuItem redoItem;
     private JMenuItem undoItem;
 
     public SwingTextEditorView() {
-        super("Java Editor");
+        super("Unnamed");
         setSize(600, 400);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         textArea = new JTextArea();
         menuBar = new JMenuBar();
         menu = new JMenu("File");
+        modifyMenu = new JMenu("Modify");
 
+        newFileOption = new JMenuItem("New");
         openOption = new JMenuItem("Open file");
         saveOption = new JMenuItem("Save");
+        saveAsOption = new JMenuItem("Save as...");
+
+        copyOption = new JMenuItem("Copy");
+        pasteOption = new JMenuItem("Paste");
+        cutOption = new JMenuItem("Cut"); 
 
         redoItem = new JMenuItem("Redo");
         undoItem = new JMenuItem("Undo");
@@ -43,10 +56,17 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         add(scrollPane, BorderLayout.CENTER);
 
         menuBar.add(menu);
+        menu.add(newFileOption);
         menu.add(saveOption);
+        menu.add(saveAsOption);
         menu.add(openOption);
         menu.add(redoItem);
         menu.add(undoItem);
+
+        menuBar.add(modifyMenu);
+        modifyMenu.add(copyOption);
+        modifyMenu.add(pasteOption);
+        modifyMenu.add(cutOption);
 
         setJMenuBar(menuBar);
 
@@ -74,7 +94,8 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         chooser.setFileFilter(filter);
         chooser.setCurrentDirectory(new File(System.getProperty("user.home")));
 
-        int returnVal = (action.equals("save")) ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
+        int returnVal = (action.equals("save") || 
+            action.equals("save as")) ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
         if (returnVal == JFileChooser.APPROVE_OPTION) {
             System.out.println("You choosed this file: " +
             chooser.getSelectedFile().getName());
@@ -83,7 +104,17 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         return null;
     }
 
-    /* Add a new listener that reacts on file saving */
+    /* Add a new listener that reacts on new file creation */
+    public void setNewFileListener(ActionListener newFileListener) {
+        this.newFileOption.addActionListener(newFileListener);
+    }
+
+    /* Add a new listener that reacts on save as menu item */
+    public void setSaveAsListener(ActionListener saveListener) {
+        this.saveAsOption.addActionListener(saveListener);
+    }
+
+    /* Add a new listener that reacts on save menu item */
     public void setSaveListener(ActionListener saveListener) {
         this.saveOption.addActionListener(saveListener);
     }
@@ -110,6 +141,24 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         this.redoItem.addActionListener(redoListener);
     }
 
+    /* Add a listener that reacts on Ctrl + c keys to copy the current selected text to the clipboard */
+    public void setCopyListener(ActionListener copyListener) {
+        this.copyOption.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, ActionEvent.CTRL_MASK));
+        this.copyOption.addActionListener(copyListener);
+    }
+
+    /* Add a listener that reacts on Ctrl + v keys to paste the current text in the clipboard */
+    public void setPasteListener(ActionListener pasteListener) {
+        this.pasteOption.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, ActionEvent.CTRL_MASK));
+        this.pasteOption.addActionListener(pasteListener);
+    }
+
+    /* Add a listener that reacts on Ctrl + x keys to cut the current selected text and copy it in the clipboard */
+    public void setCutListener(ActionListener cutListener) {
+        this.cutOption.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_X, ActionEvent.CTRL_MASK));
+        this.cutOption.addActionListener(cutListener);
+    }
+
     /* Called on undo. Changes the state accordingly to history currIndex */
     public void changeUndoState(boolean currState) {
         undoItem.setEnabled(currState);
@@ -118,5 +167,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     /* Called on redo. Changes the state accordingly to history currIndex */
     public void changeRedoState(boolean currState) {
         redoItem.setEnabled(currState);
+    }
+
+    @Override
+    public void setTitle(String newTitle) {
+        super.setTitle(newTitle);
     }
 }

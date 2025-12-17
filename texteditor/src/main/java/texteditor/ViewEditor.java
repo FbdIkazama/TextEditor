@@ -1,4 +1,4 @@
-package texteditor;
+
 
 import java.awt.event.ActionListener;
 
@@ -8,6 +8,12 @@ public interface ViewEditor {
     void setText(String text);
     String getText();
     String chooseFile(String action);
+    void setTitle(String title);
+    void setNewFileListener(ActionListener newFileListener);
+    void setCopyListener(ActionListener copyListener);
+    void setPasteListener(ActionListener pasteListener);
+    void setCutListener(ActionListener cutListener);
+    void setSaveAsListener(ActionListener saveListener);
     void setSaveListener(ActionListener saveListener);
     void setOpenListener(ActionListener openListener);
     void setAreaChangeListener(DocumentListener changeListener);
