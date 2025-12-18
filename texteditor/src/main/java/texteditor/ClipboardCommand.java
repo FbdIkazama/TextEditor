@@ -1,4 +1,5 @@
-
+import javax.swing.JTextArea;
+import javax.swing.text.DefaultEditorKit;
 
 public class ClipboardCommand implements TextCommand {
     private TextModel textModel;
@@ -10,14 +11,15 @@ public class ClipboardCommand implements TextCommand {
     }
 
     public boolean execute(String action) {
+        JTextArea textArea = viewEditor.getTextArea();
         if (action.equals("copy")) {
-            viewEditor.getText();
+            textArea.copy();
         }
         else if (action.equals("paste")) {
-
+            textArea.paste();
         }
         else if (action.equals("cut")) {
-
+            textArea.cut();
         }
         return true;
     }

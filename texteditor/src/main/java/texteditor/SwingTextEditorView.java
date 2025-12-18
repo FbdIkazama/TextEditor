@@ -1,6 +1,7 @@
 
 
 import javax.swing.*;
+import javax.swing.event.CaretListener;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -38,10 +39,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         textArea = new JTextArea();
         menuBar = new JMenuBar();
         menu = new JMenu("File");
-        modifyMenu = new JMenu("Modify");
+        modifyMenu = new JMenu("Edit");
 
         newFileOption = new JMenuItem("New");
-        openOption = new JMenuItem("Open file");
+        openOption = new JMenuItem("Open...");
         saveOption = new JMenuItem("Save");
         saveAsOption = new JMenuItem("Save as...");
 
@@ -56,10 +57,11 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         add(scrollPane, BorderLayout.CENTER);
 
         menuBar.add(menu);
+        
         menu.add(newFileOption);
+        menu.add(openOption);
         menu.add(saveOption);
         menu.add(saveAsOption);
-        menu.add(openOption);
         menu.add(redoItem);
         menu.add(undoItem);
 
@@ -73,6 +75,11 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         undoItem.setEnabled(false);
         redoItem.setEnabled(false);
         setVisible(true);
+    }
+
+    /* Get the current text area object */
+    public JTextArea getTextArea() {
+        return this.textArea;
     }
 
     /* Shows the current text saved in TextModel */
@@ -123,7 +130,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     public void setOpenListener(ActionListener openListener) {
         this.openOption.addActionListener(openListener);
     }
-
+    
     /* Add a listener that reacts on text area changes */
     public void setAreaChangeListener(DocumentListener changeListener) {
         this.textArea.getDocument().addDocumentListener(changeListener);
@@ -172,5 +179,23 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     @Override
     public void setTitle(String newTitle) {
         super.setTitle(newTitle);
+    }
+
+    /* Methods to enable/disable the copy/paste/cut items */
+    public void setCopyEnabled(boolean isEnabled) {
+        this.copyOption.setEnabled(isEnabled);
+    }
+
+    public void setCutEnabled(boolean isEnabled) {
+        this.cutOption.setEnabled(isEnabled);
+    }
+
+    public void setPasteEnabled(boolean isEnabled) {
+        this.pasteOption.setEnabled(isEnabled);
+    }
+
+    /* Add a listener that reacts on mouse movement or text selection */
+    public void setCaretListener(CaretListener caretListener) {
+        this.textArea.addCaretListener(caretListener);
     }
 }

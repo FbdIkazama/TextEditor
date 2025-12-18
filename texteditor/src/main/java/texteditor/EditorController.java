@@ -50,6 +50,14 @@ public class EditorController {
             updateState();
         });
 
+        window.setCaretListener(event -> {
+            JTextArea text = window.getTextArea();
+            boolean hasSelection = text.getSelectionStart() != text.getSelectionEnd();
+
+            window.setCopyEnabled(hasSelection);
+            window.setCutEnabled(hasSelection);
+        });
+
         window.setCopyListener(event -> clipBoardCommand.execute("copy"));
         window.setPasteListener(event -> clipBoardCommand.execute("paste"));
         window.setCutListener(event -> clipBoardCommand.execute("cut"));

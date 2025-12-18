@@ -2,6 +2,7 @@
 
 import java.awt.event.ActionListener;
 
+import javax.swing.JTextArea;
 import javax.swing.event.DocumentListener;
 
 public interface ViewEditor {
@@ -9,6 +10,7 @@ public interface ViewEditor {
     String getText();
     String chooseFile(String action);
     void setTitle(String title);
+    JTextArea getTextArea();
     void setNewFileListener(ActionListener newFileListener);
     void setCopyListener(ActionListener copyListener);
     void setPasteListener(ActionListener pasteListener);
