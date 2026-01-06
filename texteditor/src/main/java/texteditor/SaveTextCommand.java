@@ -1,4 +1,4 @@
-
+package texteditor;
 
 import java.io.File;
 
@@ -24,7 +24,7 @@ public class SaveTextCommand implements TextCommand {
                 return false;
             }
         }
-
+        
         textModel.writeFile(fileToSave);
         textModel.changeModFlag(false);
         viewEditor.setTitle(textModel.getFile().getName() + " - JTextEditor");

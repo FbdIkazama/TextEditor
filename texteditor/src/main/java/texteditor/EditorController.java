@@ -1,8 +1,18 @@
+package texteditor;
 
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 
 import javax.swing.JOptionPane;
+import javax.swing.JTextArea;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultHighlighter;
 
 public class EditorController {
     private static EditorController instance;
@@ -34,11 +44,73 @@ public class EditorController {
         this.openCommand = new OpenTextCommand(model, this, editor);
         this.clipBoardCommand = new ClipboardCommand(model, editor);
 
+        history.clear();
         history.addState(new TextMemento(""));
 
+        window.setFindReplaceListener(event -> {
+            window.setFindVisibility(!window.getFindVisibility());
+            if (!window.getFindVisibility()) {
+                window.getTextArea().getHighlighter().removeAllHighlights();
+                window.getFindTextWidget().setText("");
+            }
+            window.update(window.getGraphics());
+        }); 
+
+        window.setFindTextFocusListener(new FocusListener() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                if (window.getFindTextWidget().getText().equals("Find")) {
+                            window.getFindTextWidget().setText("");
+                            window.getFindTextWidget().setFont(new Font("Arial", Font.PLAIN, 12));
+                            window.getFindTextWidget().setForeground(Color.BLACK);
+                }
+            }
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (window.getFindTextWidget().getText().isEmpty()) {
+                            window.getFindTextWidget().setText("Find");
+                            window.getFindTextWidget().setFont(new Font("Arial", Font.ITALIC, 12));
+                            window.getFindTextWidget().setForeground(Color.GRAY);
+                }
+            }
+        });
+
+        window.setFindTextChangeListener(new DocumentListener() {
+            final DefaultHighlighter.DefaultHighlightPainter painter = 
+                new DefaultHighlighter.DefaultHighlightPainter(Color.GREEN);
+
+            public void update() {
+                window.getTextArea().getHighlighter().removeAllHighlights();
+                String textToFind = window.getFindText();
+                String currentText = model.getText();
+                
+                if (!textToFind.isEmpty() && 
+                    !textToFind.equals("Find") &&
+                    currentText.contains(textToFind)) {
+
+                    try {
+                        int start = currentText.indexOf(textToFind);
+                        int end = start + textToFind.length();
+                        
+                        window.getTextArea().getHighlighter().addHighlight(start, end, painter);
+                        window.getTextArea().setCaretPosition(start); 
+                        
+                    } catch (BadLocationException e) {
+                        e.printStackTrace();
+                    }
+                }
+            }
+
+            @Override public void changedUpdate(DocumentEvent event) { update(); }
+            @Override public void insertUpdate(DocumentEvent event) { update(); }
+            @Override public void removeUpdate(DocumentEvent event) { update(); }
+        });
+        
         window.setNewFileListener(event -> {
             if (model.getModFlag()) {
-                int choice = JOptionPane.showConfirmDialog(null, "Do you want to save before opening a new file?", "Unsaved work", 
+                int choice = JOptionPane.showConfirmDialog(null, 
+                    "Do you want to save before opening a new file?", 
+                    "Unsaved work", 
                     JOptionPane.YES_NO_CANCEL_OPTION);
                 if (choice == JOptionPane.YES_OPTION) {if (!saveCommand.execute("save")) return;}
                 else if (choice == JOptionPane.CANCEL_OPTION) return;
@@ -56,6 +128,7 @@ public class EditorController {
 
             window.setCopyEnabled(hasSelection);
             window.setCutEnabled(hasSelection);
+            updatePasteStatus();
         });
 
         window.setCopyListener(event -> clipBoardCommand.execute("copy"));
@@ -65,7 +138,9 @@ public class EditorController {
         window.setSaveAsListener(event -> saveCommand.execute("save as"));
         window.setOpenListener(event -> {
             if (model.getModFlag()) {
-                int choice = JOptionPane.showConfirmDialog(null, "Do you want to save before opening a new file?", "Unsaved work", 
+                int choice = JOptionPane.showConfirmDialog(null, 
+                    "Do you want to save before opening a new file?", 
+                    "Unsaved work", 
                     JOptionPane.YES_NO_CANCEL_OPTION);
                 if (choice == JOptionPane.YES_OPTION) {if (!saveCommand.execute("save")) return;}
                 else if (choice == JOptionPane.CANCEL_OPTION) return;
@@ -94,6 +169,8 @@ public class EditorController {
 
         updateState();
     }
+
+
 
     /* Set new text on TextModel and SwingTextEditorView */
     public void changeText(String text) {
@@ -124,5 +201,17 @@ public class EditorController {
     public void updateState() {
         window.changeUndoState(history.hasPrev());
         window.changeRedoState(history.hasNext());
+    }
+
+    /* Change the paste button status (enabled/disabled) */
+    public void updatePasteStatus() {
+        try {
+            boolean hasText = Toolkit.getDefaultToolkit().
+                getSystemClipboard().
+                isDataFlavorAvailable(DataFlavor.stringFlavor);
+            window.setPasteEnabled(hasText);
+        } catch (Exception e) {
+            window.setPasteEnabled(false);
+        }
     }
 }

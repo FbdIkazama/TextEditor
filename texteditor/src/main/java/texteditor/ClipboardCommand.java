@@ -1,5 +1,6 @@
+package texteditor;
+
 import javax.swing.JTextArea;
-import javax.swing.text.DefaultEditorKit;
 
 public class ClipboardCommand implements TextCommand {
     private TextModel textModel;

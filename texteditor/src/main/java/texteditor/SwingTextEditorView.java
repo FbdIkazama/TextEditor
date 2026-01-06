@@ -1,4 +1,4 @@
-
+package texteditor;
 
 import javax.swing.*;
 import javax.swing.event.CaretListener;
@@ -8,6 +8,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.io.File;
 
@@ -17,6 +18,15 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     private JMenuBar menuBar;
     private JMenu menu;
     private JMenu modifyMenu;
+    private JMenu toolsMenu;
+
+    /* Find and replace widgets */
+    private JPanel findPanel;
+    private JButton prevFind;
+    private JButton nextFind;
+    private JTextField findText;
+    private JTextField replaceText;
+    private JMenuItem findOption;
 
     /* File Menu options */
     private JMenuItem newFileOption;
@@ -31,15 +41,22 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     private JMenuItem redoItem;
     private JMenuItem undoItem;
 
-    public SwingTextEditorView() {
-        super("Unnamed");
-        setSize(600, 400);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    private static final int WIDTH = 1000;
+    private static final int HEIGHT = 700;
 
+    public SwingTextEditorView() {
+        super("Untitled");
+        setSize(WIDTH, HEIGHT);
+        setMinimumSize(new Dimension((int)Math.round(WIDTH*0.7), (int)Math.round(HEIGHT*0.7)));
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        
         textArea = new JTextArea();
         menuBar = new JMenuBar();
         menu = new JMenu("File");
         modifyMenu = new JMenu("Edit");
+        toolsMenu = new JMenu("Tools"); 
+
+        findOption = new JMenuItem("Find...");
 
         newFileOption = new JMenuItem("New");
         openOption = new JMenuItem("Open...");
@@ -53,7 +70,24 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         redoItem = new JMenuItem("Redo");
         undoItem = new JMenuItem("Undo");
 
+        findPanel = new JPanel();
+        prevFind = new JButton("Prev");
+        nextFind = new JButton("Next");
+        findText = new JTextField((int)(getBounds().width*0.02));
+        findText.setText("Find");
+        findText.setFont(new Font("Arial", Font.ITALIC, 12));
+        findText.setForeground(Color.GRAY);
+        replaceText = new JTextField((int)(getBounds().width*0.02));
+
+        findPanel.add(prevFind);
+        findPanel.add(nextFind);
+        findPanel.add(findText);
+        findPanel.add(replaceText);
+        add(findPanel, BorderLayout.NORTH);
+        findPanel.setVisible(false);
+
         JScrollPane scrollPane = new JScrollPane(textArea);
+        textArea.getCaret().setSelectionVisible(true);
         add(scrollPane, BorderLayout.CENTER);
 
         menuBar.add(menu);
@@ -70,10 +104,15 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         modifyMenu.add(pasteOption);
         modifyMenu.add(cutOption);
 
+        menuBar.add(toolsMenu);
+        toolsMenu.add(findOption);
+
         setJMenuBar(menuBar);
 
         undoItem.setEnabled(false);
         redoItem.setEnabled(false);
+        copyOption.setEnabled(false);
+        cutOption.setEnabled(false);
         setVisible(true);
     }
 
@@ -194,8 +233,43 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         this.pasteOption.setEnabled(isEnabled);
     }
 
+    /* Getter and setter methods for find-replace boolean visibility */
+    public boolean getFindVisibility() {
+        return this.findPanel.isVisible();
+    }
+
+    public void setFindVisibility(boolean isVisible) {
+        this.findPanel.setVisible(isVisible);
+    }
+
+    /* Getter function for the text contained in find text field */
+    public String getFindText() {
+        return this.findText.getText();
+    }
+
+    /* Getter function for the find text field */
+    public JTextField getFindTextWidget() {
+        return this.findText;
+    }
+
+    /* Add a change text field listener to automatically search for input text */
+    public void setFindTextChangeListener(DocumentListener findTextChangeListener) {
+        this.findText.getDocument().addDocumentListener(findTextChangeListener);
+    }
+
+    /* Add a focus listener on find text widget */
+    public void setFindTextFocusListener(FocusListener findTextFocusListener) {
+        this.findText.addFocusListener(findTextFocusListener);
+    }
+
     /* Add a listener that reacts on mouse movement or text selection */
     public void setCaretListener(CaretListener caretListener) {
         this.textArea.addCaretListener(caretListener);
+    }
+
+    /* Add a listener that reacts on Ctrl + F (find text) */
+    public void setFindReplaceListener(ActionListener findListener) {
+        this.findOption.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, ActionEvent.CTRL_MASK));
+        this.findOption.addActionListener(findListener);
     }
 }
