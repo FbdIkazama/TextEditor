@@ -32,7 +32,6 @@ public class TestToolsMenu {
     void testFind() {
         mockView.setText("Hello World");
         mockView.triggerTextChange();
-        mockView.setFindAreaText();
         mockView.getFindTextWidget().setText("Hello");
         mockView.triggerFindReplace();
         
@@ -44,5 +43,48 @@ public class TestToolsMenu {
         } catch (Exception e) {
             fail("Error verifying highlights: " + e.getMessage());
         }
+    }
+
+    @Test
+    void testFindHistory() {
+        mockView.setText("Hello Hello Hello");
+        mockView.triggerTextChange();
+        mockView.getFindTextWidget().setText("Hello");
+        mockView.triggerFindReplace();
+
+        mockView.triggerNextFind();
+        mockView.triggerNextFind();
+        assertEquals(12, mockView.getTextArea().getCaretPosition());
+
+        mockView.triggerPrevFind();
+        mockView.triggerPrevFind();
+        assertEquals(0, mockView.getTextArea().getCaretPosition());
+
+        mockView.triggerPrevFind();
+        assertEquals(12, mockView.getTextArea().getCaretPosition());
+    }
+
+    @Test
+    void testReplace() {
+        mockView.setText("Hello World");
+        mockView.triggerTextChange();
+        mockView.getFindTextWidget().setText("Hello");
+        mockView.triggerFindReplace();
+        mockView.getReplaceTextWidget().setText("Hello,");
+        mockView.triggerReplace();
+        
+        assertEquals("Hello, World", mockView.getTextArea().getText());
+    }
+
+    @Test
+    void testReplaceAll() {
+        mockView.setText("test test other test test");
+        mockView.triggerTextChange();
+        mockView.getFindTextWidget().setText("test");
+        mockView.triggerFindReplace();
+        mockView.getReplaceTextWidget().setText("hello");
+        mockView.triggerReplaceAll();
+        
+        assertEquals("hello hello other hello hello", mockView.getTextArea().getText());
     }
 }

@@ -4,7 +4,8 @@ import java.awt.Graphics;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusListener;
 import java.awt.event.WindowFocusListener;
-
+import javax.swing.Action;
+import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.event.CaretListener;
@@ -16,6 +17,8 @@ public class MockViewEditor implements ViewEditor {
         private String text = "";
         private String title = "Unnamed";
         private JTextArea textArea = new JTextArea();
+        private JLabel findCounterLabel;
+
         private ActionListener saveListener;
         private ActionListener openListener;
         private ActionListener undoListener;
@@ -29,7 +32,12 @@ public class MockViewEditor implements ViewEditor {
 
         private ActionListener findListener;
         private DocumentListener findAreaChangeListener;
-        private JTextField findTextArea;
+        private JTextField findTextArea = new JTextField();
+        private ActionListener replaceListener;
+        private ActionListener replaceAllListener;
+        private JTextField replaceTextArea = new JTextField();
+        private Action nextFindAction;
+        private Action prevFindAction;
 
         /* Used to test File Menu features */
         public void setFileToChoose(String path) { this.fileToChoose = path; }
@@ -47,8 +55,12 @@ public class MockViewEditor implements ViewEditor {
 
         /* Used to test Tools Menu features */
         public void triggerFindReplace() {if (findListener != null) findAreaChangeListener.changedUpdate(null);}
-        public void setFindAreaText() {this.findTextArea = new JTextField();}
+        public void triggerReplaceAll() {if (replaceAllListener != null) replaceAllListener.actionPerformed(null);}
+        public void triggerReplace() {if (replaceListener != null) replaceListener.actionPerformed(null);}
+        public void triggerNextFind() {if (nextFindAction != null) nextFindAction.actionPerformed(null);}
+        public void triggerPrevFind() {if (prevFindAction != null) prevFindAction.actionPerformed(null);}
 
+        @Override public JLabel getFindCounter() {return this.findCounterLabel = new JLabel();}
         @Override public void setText(String text) {this.text = text; textArea.setText(text);}
         @Override public String getText() {return text;}
         @Override public String chooseFile(String action) {return fileToChoose;}
@@ -65,16 +77,20 @@ public class MockViewEditor implements ViewEditor {
         @Override public void setFindReplaceListener(ActionListener l) {this.findListener = l;}
         @Override public void setFindTextChangeListener(DocumentListener l) {this.findAreaChangeListener = l;}
         @Override public JTextField getFindTextWidget() {return this.findTextArea;}
+        @Override public JTextField getReplaceTextWidget() {return this.replaceTextArea;}
+        @Override public void setNextFindAction(Action nextFindAction) {this.nextFindAction = nextFindAction;}
+        @Override public void setPrevFindAction(Action prevFindAction) {this.prevFindAction = prevFindAction;}
+        @Override public void setReplaceActionListener(ActionListener l) {this.replaceListener = l;}
+        @Override public void setReplaceAllActionListener(ActionListener l) {this.replaceAllListener = l;}
         
         // Forced to override, unused methods
         @Override public void addWindowFocusListener(WindowFocusListener l) {}
         @Override public void setFindVisibility(boolean isVisible) {}
         @Override public boolean getFindVisibility() { return false; }
-        @Override public String getFindText() { 
-            if (findTextArea != null) return findTextArea.getText();
-            return ""; 
-        }
         @Override public void setFindTextFocusListener(FocusListener l) {}
+        @Override public void setReplaceTextFocusListener(FocusListener l) {}
+
+        @Override public void showSplitView(String aiText) {}
         @Override public Graphics getGraphics() { return null; }
         @Override public void update(Graphics g) {}
         @Override public void setNewFileListener(ActionListener l) {}
@@ -85,4 +101,5 @@ public class MockViewEditor implements ViewEditor {
         @Override public void setCutEnabled(boolean isEnabled) {}
         @Override public void setPasteEnabled(boolean isEnabled) {}
         @Override public void setCaretListener(CaretListener l) {}
+        @Override public void setResumeListener(ActionListener l) {}
 }

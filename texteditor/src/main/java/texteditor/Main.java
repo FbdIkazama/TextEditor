@@ -7,7 +7,7 @@ public class Main {
         EditorController controller = EditorController.getInstance();
 
         FlatMacDarkLaf.setup();
-        
+
         SwingTextEditorView swingEditor = new SwingTextEditorView();
         TextModel textModel = new TextModel();
 

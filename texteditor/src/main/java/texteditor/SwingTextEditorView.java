@@ -5,41 +5,55 @@ import javax.swing.event.CaretListener;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
+import texteditor.ResourcesManager.ResourcesKeywords;
+
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.util.Map;
 
 /* This class handles the UI of the text editor */
 public class SwingTextEditorView extends JFrame implements ViewEditor {
+    /* Maps that stores the resources needed <name of the widget target (like replace button), related icon>*/
+    private Map<ResourcesKeywords, ImageIcon> resourcesByUsage;
+
+    /* Main UI components */
     private JTextArea textArea;
     private JMenuBar menuBar;
-    private JMenu menu;
-    private JMenu modifyMenu;
+    private JMenu fileMenu;
+    private JMenu editMenu;
     private JMenu toolsMenu;
-
-    /* Find and replace widgets */
-    private JPanel findPanel;
-    private JButton prevFind;
-    private JButton nextFind;
-    private JTextField findText;
-    private JTextField replaceText;
-    private JMenuItem findOption;
+    private JMenu AIMenu;
 
     /* File Menu options */
     private JMenuItem newFileOption;
     private JMenuItem saveOption;
     private JMenuItem openOption;
     private JMenuItem saveAsOption;
+    private JMenuItem redoItem;
+    private JMenuItem undoItem;
+
+    /* Edit menu key items */
     private JMenuItem copyOption;
     private JMenuItem pasteOption;
     private JMenuItem cutOption;
 
-    /* Undo e Redo key items */
-    private JMenuItem redoItem;
-    private JMenuItem undoItem;
+    /* Find and replace widgets */
+    private JPanel findPanel;
+    private JButton prevFind;
+    private JButton nextFind;
+    private JTextField findText;
+    private JLabel findConter;
+    private JTextField replaceText;
+    private JMenuItem findOption;
+    private JButton replaceAllButton;
+    private JButton replaceCurrentButton;
+
+    /* AI tools */
+    private JMenuItem resumeGemini;
 
     private static final int WIDTH = 1000;
     private static final int HEIGHT = 700;
@@ -49,12 +63,14 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         setSize(WIDTH, HEIGHT);
         setMinimumSize(new Dimension((int)Math.round(WIDTH*0.7), (int)Math.round(HEIGHT*0.7)));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        resourcesByUsage = ResourcesManager.getResources();
         
         textArea = new JTextArea();
         menuBar = new JMenuBar();
-        menu = new JMenu("File");
-        modifyMenu = new JMenu("Edit");
+        fileMenu = new JMenu("File");
+        editMenu = new JMenu("Edit");
         toolsMenu = new JMenu("Tools"); 
+        AIMenu = new JMenu("AI Tools");
 
         findOption = new JMenuItem("Find...");
 
@@ -73,16 +89,41 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         findPanel = new JPanel();
         prevFind = new JButton("Prev");
         nextFind = new JButton("Next");
-        findText = new JTextField((int)(getBounds().width*0.02));
+        findText = new JTextField((int)(getBounds().width*0.015));
         findText.setText("Find");
         findText.setFont(new Font("Arial", Font.ITALIC, 12));
         findText.setForeground(Color.GRAY);
-        replaceText = new JTextField((int)(getBounds().width*0.02));
+        findConter = new JLabel();
+        replaceText = new JTextField((int)(getBounds().width*0.015));
+        replaceText.setText("Replace");
+        replaceText.setFont(new Font("Arial", Font.ITALIC, 12));
+        replaceText.setForeground(Color.GRAY);
+
+        replaceAllButton = new JButton();
+        replaceAllButton.setIcon(resourcesByUsage.get(ResourcesKeywords.replace_all));
+        replaceAllButton.setPreferredSize(new Dimension(20,20));
+        replaceAllButton.setBackground(getForeground());
+        replaceAllButton.setToolTipText("Replace All");
+        replaceAllButton.setBorderPainted(false);
+
+        replaceCurrentButton = new JButton();
+        replaceCurrentButton.setIcon(resourcesByUsage.get(ResourcesKeywords.replace));
+        replaceCurrentButton.setPreferredSize(new Dimension(20,20));
+        replaceCurrentButton.setBackground(getForeground());
+        replaceCurrentButton.setToolTipText("Replace");
+        replaceCurrentButton.setBorderPainted(false);
+
+        resumeGemini = new JMenuItem("Resume...");
+        resumeGemini.setToolTipText("Resume the text focusing on key points");
 
         findPanel.add(prevFind);
         findPanel.add(nextFind);
         findPanel.add(findText);
+        findPanel.add(findConter);
         findPanel.add(replaceText);
+        findPanel.add(replaceCurrentButton);
+        findPanel.add(replaceAllButton);
+        findConter.setVisible(false);
         add(findPanel, BorderLayout.NORTH);
         findPanel.setVisible(false);
 
@@ -90,22 +131,25 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         textArea.getCaret().setSelectionVisible(true);
         add(scrollPane, BorderLayout.CENTER);
 
-        menuBar.add(menu);
+        menuBar.add(fileMenu);
         
-        menu.add(newFileOption);
-        menu.add(openOption);
-        menu.add(saveOption);
-        menu.add(saveAsOption);
-        menu.add(redoItem);
-        menu.add(undoItem);
+        fileMenu.add(newFileOption);
+        fileMenu.add(openOption);
+        fileMenu.add(saveOption);
+        fileMenu.add(saveAsOption);
+        fileMenu.add(redoItem);
+        fileMenu.add(undoItem);
 
-        menuBar.add(modifyMenu);
-        modifyMenu.add(copyOption);
-        modifyMenu.add(pasteOption);
-        modifyMenu.add(cutOption);
+        menuBar.add(editMenu);
+        editMenu.add(copyOption);
+        editMenu.add(pasteOption);
+        editMenu.add(cutOption);
 
         menuBar.add(toolsMenu);
         toolsMenu.add(findOption);
+
+        menuBar.add(AIMenu);
+        AIMenu.add(resumeGemini);
 
         setJMenuBar(menuBar);
 
@@ -116,9 +160,16 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         setVisible(true);
     }
 
+
+
     /* Get the current text area object */
     public JTextArea getTextArea() {
         return this.textArea;
+    }
+
+    /* Get the text panel widget */
+    public JPanel getFindReplacePanel() {
+        return this.findPanel;
     }
 
     /* Shows the current text saved in TextModel */
@@ -129,6 +180,11 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     /* Get the current text in JTextArea */
     public String getText() {
         return this.textArea.getText();
+    }
+
+    /* Change the find counter text of Find feature */
+    public JLabel getFindCounter() {
+        return this.findConter;
     }
 
     /* Handles the file choosing window, returns null pointer if Cancel is pressed */
@@ -148,6 +204,28 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
             return chooser.getSelectedFile().getAbsolutePath();
         }
         return null;
+    }
+
+    public void showSplitView(String aiResponse) {
+        Component centerComponent = ((BorderLayout) getContentPane().getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        if (centerComponent != null) {
+            remove(centerComponent);
+        }
+
+        JTextArea aiArea = new JTextArea(aiResponse);
+        aiArea.setEditable(false);
+        aiArea.setLineWrap(true);
+        aiArea.setWrapStyleWord(true);
+
+        JScrollPane scrollOriginal = new JScrollPane(textArea);
+        JScrollPane scrollAi = new JScrollPane(aiArea);
+
+        JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, scrollOriginal, scrollAi);
+        splitPane.setResizeWeight(0.5);
+
+        add(splitPane, BorderLayout.CENTER);
+        revalidate();
+        repaint();
     }
 
     /* Add a new listener that reacts on new file creation */
@@ -233,6 +311,23 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         this.pasteOption.setEnabled(isEnabled);
     }
 
+    /* Listeners that react on Next/Prev/Replace finding inside Find and Replace widget */
+    public void setNextFindAction(Action nextFindAction) {
+        this.nextFind.setAction(nextFindAction);
+    }
+
+    public void setPrevFindAction(Action prevPrevListener) {
+        this.prevFind.setAction(prevPrevListener);
+    }
+
+    public void setReplaceAllActionListener(ActionListener replaceAllListener) {
+        this.replaceAllButton.addActionListener(replaceAllListener);
+    }
+
+    public void setReplaceActionListener(ActionListener replaceListener) {
+        this.replaceCurrentButton.addActionListener(replaceListener);
+    }
+
     /* Getter and setter methods for find-replace boolean visibility */
     public boolean getFindVisibility() {
         return this.findPanel.isVisible();
@@ -242,14 +337,13 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         this.findPanel.setVisible(isVisible);
     }
 
-    /* Getter function for the text contained in find text field */
-    public String getFindText() {
-        return this.findText.getText();
-    }
-
-    /* Getter function for the find text field */
+    /* Getter function for the find and replace text fields */
     public JTextField getFindTextWidget() {
         return this.findText;
+    }
+
+    public JTextField getReplaceTextWidget() {
+        return this.replaceText;
     }
 
     /* Add a change text field listener to automatically search for input text */
@@ -262,6 +356,11 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         this.findText.addFocusListener(findTextFocusListener);
     }
 
+    /* Add a focus listener on replace text widget */
+    public void setReplaceTextFocusListener(FocusListener replaceTextFocusListener) {
+        this.replaceText.addFocusListener(replaceTextFocusListener);
+    }
+
     /* Add a listener that reacts on mouse movement or text selection */
     public void setCaretListener(CaretListener caretListener) {
         this.textArea.addCaretListener(caretListener);
@@ -271,5 +370,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     public void setFindReplaceListener(ActionListener findListener) {
         this.findOption.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, ActionEvent.CTRL_MASK));
         this.findOption.addActionListener(findListener);
+    }
+
+    /* Adds AI resume listener */
+    public void setResumeListener(ActionListener resumeListener) {
+        this.resumeGemini.addActionListener(resumeListener);
     }
 }
