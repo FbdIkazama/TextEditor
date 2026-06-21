@@ -1,19 +1,30 @@
 package texteditor;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+
+import javax.json.Json;
+import javax.json.JsonArray;
+import javax.json.JsonObject;
+import javax.json.JsonReader;
+import java.io.StringReader;
 
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import javax.swing.AbstractAction;
+import javax.swing.JFileChooser;
+
 import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
+import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.net.SocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 import javax.swing.JOptionPane;
 import javax.swing.JTextArea;
@@ -21,6 +32,10 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultHighlighter;
+import javax.swing.text.Highlighter;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 
 public class EditorController {
     private static EditorController instance;
@@ -37,12 +52,17 @@ public class EditorController {
     private ClipboardCommand clipBoardCommand;
 
     private List<List<Integer>> foundTextStartEndIndexes = new ArrayList<>();
+    private List<Object> foundTextHighlight = new ArrayList<>();
+    private List<Object> grammarErrors = new ArrayList<>();
     private int currentFoundIndex;
+    private List<String> chatRAGHistory = new ArrayList<>();
 
     private final DefaultHighlighter.DefaultHighlightPainter findLightPainter =
         new DefaultHighlighter.DefaultHighlightPainter(Color.getHSBColor((float)0.8, (float)0.5, (float)0.5));
     private final DefaultHighlighter.DefaultHighlightPainter findSaturatedPainter =
         new DefaultHighlighter.DefaultHighlightPainter(Color.getHSBColor((float)0.8, (float)1.0, (float)0.5));
+    private final DefaultHighlighter.DefaultHighlightPainter grammarErrorPainter =
+        new DefaultHighlighter.DefaultHighlightPainter(new Color(255, 100, 100));
 
     private EditorController() {}
 
@@ -195,10 +215,31 @@ public class EditorController {
         window.setRedoListener(event -> onUndoRedo("redo"));  
 
         window.setResumeListener(event -> {
-            ensurePythonServerRunning();
-            askGeminiToResume();
+            askAIToResume();
         });
 
+        window.setGrammarListener(event -> {
+            askAIGrammarFix();
+            
+        });
+
+        window.setDelEmbeddingsListener(event -> {
+            removeEmbeddings();
+        });
+
+        window.setLoadEmbeddingsListener(event -> {
+            createEmbeddings();
+        });
+
+        window.setRAGBarListener(event -> {
+            window.toggleSidebar();
+        });
+
+        window.setSendChatListener(event -> {
+            askRAG();
+        });
+
+        ensurePythonServerRunning();
         updateState();
     }
 
@@ -259,7 +300,10 @@ public class EditorController {
     /* Helper method to avoid code duplication. Its called when FindText field changes, 
        but also when the main document area changes */
     public void updateHighlightOnAreaChange() {
-        window.getTextArea().getHighlighter().removeAllHighlights();
+        Highlighter highlighter = window.getTextArea().getHighlighter();
+        for (Object tag : foundTextHighlight) {
+            window.getTextArea().getHighlighter().removeHighlight(tag);
+        }
         String textToFind = window.getFindTextWidget().getText().toLowerCase();
         String currentText = model.getText().toLowerCase();
 
@@ -277,9 +321,9 @@ public class EditorController {
                     start = currentText.indexOf(textToFind, end);
                     end = start + textToFind.length();
                     foundTextStartEndIndexes.add(List.of(start, end));
-                
-                    window.getTextArea().getHighlighter()
-                        .addHighlight(start, end, currentFind == currentFoundIndex ? findSaturatedPainter : findLightPainter);
+            
+                    Object tag = highlighter.addHighlight(start, end, currentFind == currentFoundIndex ? findSaturatedPainter : findLightPainter);
+                    foundTextHighlight.add(tag);
                     occurrences++;
                     currentFind++;
                 }
@@ -317,59 +361,71 @@ public class EditorController {
 
     /******************************* AI utility methods *******************************/
 
-    /* Verify that the python server hosting the HTTP requests is running. If not starts it. */
+    /* Verify that the python server hosting the HTTP requests is running. Otherwise starts it. 
+       This method runs in background when program starts. All AI commands are disabled during server startup */
     public void ensurePythonServerRunning() {
         if (pythonServerProcess != null && pythonServerProcess.isAlive()) {
             return;
         }
 
-        try {
-            String venvPythonPath = "c:\\Users\\alber\\Desktop\\Coding\\TextEditor\\.venv\\Scripts\\python.exe";
-            String scriptPath = "c:\\Users\\alber\\Desktop\\Coding\\TextEditor\\texteditor\\ai_service\\main.py";
+        window.setAIToolsState(false);
 
-            ProcessBuilder pb = new ProcessBuilder(venvPythonPath, scriptPath);
-            pb.redirectErrorStream(true);
-            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        CompletableFuture.runAsync(() -> {
+            try {
+                System.out.println("Loading python server...");
+                String venvPythonPath = "c:\\Users\\alber\\Desktop\\Coding\\TextEditor\\.venv\\Scripts\\python.exe";
+                String scriptPath = "c:\\Users\\alber\\Desktop\\Coding\\TextEditor\\texteditor\\ai_service\\main.py";
 
-            pythonServerProcess = pb.start();
+                ProcessBuilder pb = new ProcessBuilder(venvPythonPath, scriptPath);
+                pb.redirectErrorStream(true);
+                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                if (pythonServerProcess != null && pythonServerProcess.isAlive()) {
-                    System.out.println("Stopping Python AI Service...");
-                    pythonServerProcess.destroy();
-                }
-            }));
+                pythonServerProcess = pb.start();
 
-            while (true) {
-                try {
-                    Socket socket = new Socket();
-                    socket.connect(new InetSocketAddress("127.0.0.1", 8000));
-                    socket.close();
-                    break;
-                } catch (IOException e) {
-                    System.out.println("Connection failed. New try...");
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    if (pythonServerProcess != null && pythonServerProcess.isAlive()) {
+                        System.out.println("Stopping Python AI Service...");
+                        pythonServerProcess.destroy();
+                    }
+                }));
+
+                while (true) {
                     try {
-                        Thread.sleep(200);
-                    } catch (InterruptedException i) {
-                        System.out.println("Sleeping interrupted");
+                        Socket socket = new Socket();
+                        socket.connect(new InetSocketAddress("127.0.0.1", 8000));
+                        window.setAIToolsState(true);
+                        socket.close();
+                        break;
+                    } catch (IOException e) {
+                        System.out.println("Connection failed. New try...");
+                        try {
+                            Thread.sleep(200);
+                        } catch (InterruptedException i) {
+                            System.out.println("Sleeping interrupted");
+                        }
                     }
                 }
+            } catch (IOException e) {
+                    javax.swing.SwingUtilities.invokeLater(() -> {
+                    javax.swing.JOptionPane.showMessageDialog(null, 
+                        "Failed to start local AI Engine.", "Startup Error", 
+                        javax.swing.JOptionPane.ERROR_MESSAGE);
+                });
             }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        });
     }
 
-    /* Request to Gemini throught python server to resume the text contained into the main text area.
+    /* Request to AI API throught python server to resume the text contained into the main text area.
     *  The text area is then being splitted showing both original text and ai generated text. */
-    public void askGeminiToResume() {
+    public void askAIToResume() {
         String textToResume = "Summarize the following text focusing on key points. "
                     + "Do not use introductions or greetings. Return ONLY the summary. Return the summary in the same language.\n\n" 
                     + "Text:\n" 
                     + window.getText();
         
-        // Loading UI to be implemented
-        
+        // Loading UI to be implemented //
+        //window.showSplitView("Summarizing...");
+
         aiClient.sendPrompt(
             textToResume, 
             
@@ -390,5 +446,207 @@ public class EditorController {
                 });
             }
         );
+    }
+
+    /*  Request to AI API throught python server to check for grammar errors in the text contained into the main text area.
+    *   Hightlights the wrong words (saved on a specific data structure)
+    *   Suggests the correct solution as a popup */
+    public void askAIGrammarFix() {
+        String textToFix = "Analyze the text for grammar or syntax errors in the language used. "
+            + "Return ONLY a valid JSON array of objects, without markdown formatting or comments. "
+            + "Each object must have exactly two keys: 'wrong' (the whole and exact original substring containing the error, from any punctuation point to another) "
+            + "and 'fixed' (the corrected substring). "
+            + "The 'wrong' string MUST perfectly match a substring in the original text. "
+            + "Keep the original language.\n\n" 
+            + "Text:\n" 
+            + window.getText();
+
+        aiClient.sendPrompt(
+            textToFix, 
+            
+            // Success callback action performed when the AI service responded as expected.
+            (reply) -> {
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    JsonArray error_correction = stringToJson(reply);
+                    if (error_correction != null) { 
+                        highlightErrors(error_correction);
+                        System.out.println("Success callback!");
+                    }
+                });
+            },
+            
+            (error) -> {
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    javax.swing.JOptionPane.showMessageDialog(null, 
+                        "Connection error: " + error.getMessage(), 
+                        "AI network error", 
+                        javax.swing.JOptionPane.ERROR_MESSAGE);
+                });
+            }
+        );
+    }
+
+    // Adds highlighters to the found wrong text. Then triggers the viewer popup that suggests the correction.
+    private void highlightErrors(JsonArray error_correction) {
+        Highlighter highlighter = window.getTextArea().getHighlighter();
+        for (Object tag : grammarErrors) {
+            highlighter.removeHighlight(tag);
+        }
+        String fullText = window.getTextArea().getText();
+
+        for (JsonObject ai_correction : error_correction.getValuesAs(JsonObject.class)) {
+            String wrong = ai_correction.getString("wrong");
+            String fixed = ai_correction.getString("fixed");
+
+            int lastIndex = 0;
+            while ((lastIndex = fullText.indexOf(wrong, lastIndex)) != -1) {
+                try {
+                    Object tag = highlighter.addHighlight(lastIndex, lastIndex + wrong.length(), grammarErrorPainter);
+                    grammarErrors.add(tag);
+
+                } catch (BadLocationException e) {
+                    System.out.println("Error highlighting from this index: " + lastIndex);
+                }
+                lastIndex += wrong.length();
+            }
+        }
+    }
+
+    // Parse the Json response to a readable JsonArray
+    private JsonArray stringToJson(String s) {
+        String cleanJson = s.replace("```json", "")
+                                    .replace("```", "")
+                                    .trim();
+        try {
+            JsonReader jsonReader = Json.createReader(new StringReader(cleanJson));
+            JsonArray jsonArray = jsonReader.readArray();
+            return jsonArray;
+        } catch (Exception e) {
+            System.err.println("Error parsing AI grammar fix reply: " + e.getMessage());
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                javax.swing.JOptionPane.showMessageDialog(null,
+                    "Failed to parse AI grammar fix response: " + e.getMessage(),
+                    "Json parsing engine error",
+                    javax.swing.JOptionPane.ERROR_MESSAGE);
+            });
+        }
+        return null;
+    }
+
+    private void createEmbeddings() {
+        if (model.getModFlag()) {
+            int choice = JOptionPane.showConfirmDialog(null, 
+                "Do you want to save before loading the embeddings?", 
+                "Unsaved work", 
+                JOptionPane.YES_NO_CANCEL_OPTION);
+            if (choice == JOptionPane.YES_OPTION) {if (!saveCommand.execute("save")) return;}
+            else if (choice == JOptionPane.CANCEL_OPTION) return;
+        }
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Select file to embed");
+        
+        int userSelection = fileChooser.showOpenDialog(window.getTextArea());
+        
+        if (userSelection == JFileChooser.APPROVE_OPTION) {
+            File fileToLoad = fileChooser.getSelectedFile();
+            String filename = fileToLoad.getName();
+            String content = "";
+            try {
+                String extension = "";
+                int i = filename.lastIndexOf('.');
+                if (i > 0) {
+                    extension = filename.substring(i + 1).toLowerCase();
+                }
+                switch (extension) {
+                    case "pdf":
+                        try (PDDocument document = PDDocument.load(fileToLoad)) {
+                            PDFTextStripper stripper = new PDFTextStripper();
+                            content = stripper.getText(document);
+                        } catch (Exception e) {JOptionPane.showMessageDialog(null, 
+                            "An error occurred while reading the pdf's text: " + e.getMessage());}
+                        break;
+                    case "txt":
+                    case "java":
+                    case "py":
+                    case "md":
+                    case "c":
+                        content = new String(Files.readAllBytes(fileToLoad.toPath()));
+                        break;
+                    default:
+                        javax.swing.JOptionPane.showMessageDialog(null, 
+                        "Format non supported. The extension must be .txt, .pdf or source code.", 
+                        "Format error", 
+                        javax.swing.JOptionPane.WARNING_MESSAGE);
+                        return;
+                }
+                
+                System.out.println("Sending " + filename + " to server for vectorization...");
+                
+                aiClient.uploadDocument(filename, content, 
+                    (reply) -> { System.out.println("Vectorization successfull!"); },
+                    (error) -> { System.out.println("An error occurred: " + error); }
+                );
+                
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(null, "An error occurred while reading the file: " + e.getMessage());
+            }
+        }
+    }
+
+    public void removeEmbeddings() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Select file associated to metadata");
+
+        int userSelection = fileChooser.showOpenDialog(window.getTextArea());
+        
+        if (userSelection == JFileChooser.APPROVE_OPTION) {
+            try {
+                String filename = fileChooser.getSelectedFile().getName();
+                System.out.println("Removing " + filename + " metadata...");
+                
+                aiClient.deleteEmbeddings(filename, 
+                    (reply) -> {System.out.println(reply);},
+                    (error) -> { System.out.println("An error occurred: " + error); }
+                );
+                
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(null, "An error occurred while removing the file's metadata: " + e.getMessage());
+            }
+        }
+    }
+
+    public void askRAG() {
+        String question = window.getChatInput();
+        if (question.trim().isEmpty()) return;
+
+        chatRAGHistory.add("You: " + question);
+        updateChatUI("Analyzing documents...");
+        window.clearChatInput();
+
+        aiClient.askDocuments(question,
+            (reply) -> {
+                javax.swing.SwingUtilities.invokeLater(() -> {                
+                    chatRAGHistory.add("Assistant: \n" + reply);
+                    updateChatUI("");
+                });
+            },
+            (error) -> {
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    chatRAGHistory.add("A connection error occurred: " + error.getMessage());
+                    updateChatUI("");
+                });
+            }
+        );
+    }
+
+    private void updateChatUI(String loadingMessage) {
+        StringBuilder sb = new StringBuilder();
+        for (String chat : chatRAGHistory) {
+            sb.append(chat).append("\n\n---\n\n");
+        }
+        if (!loadingMessage.isEmpty()) {
+            sb.append(loadingMessage);
+        }
+        window.setChatResponse(sb.toString());
     }
 }

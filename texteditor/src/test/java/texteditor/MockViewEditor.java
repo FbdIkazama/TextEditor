@@ -6,6 +6,7 @@ import java.awt.event.FocusListener;
 import java.awt.event.WindowFocusListener;
 import javax.swing.Action;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.event.CaretListener;
@@ -38,6 +39,9 @@ public class MockViewEditor implements ViewEditor {
         private JTextField replaceTextArea = new JTextField();
         private Action nextFindAction;
         private Action prevFindAction;
+
+        private JPanel sidebarPanel;
+        private JTextField chatInputField;
 
         /* Used to test File Menu features */
         public void setFileToChoose(String path) { this.fileToChoose = path; }
@@ -101,5 +105,18 @@ public class MockViewEditor implements ViewEditor {
         @Override public void setCutEnabled(boolean isEnabled) {}
         @Override public void setPasteEnabled(boolean isEnabled) {}
         @Override public void setCaretListener(CaretListener l) {}
+        @Override public void setAIToolsState(boolean b) {}
         @Override public void setResumeListener(ActionListener l) {}
+        @Override public void setGrammarListener(ActionListener l) {}
+        @Override public void setAutocompleteListener(ActionListener l) {}
+        @Override public void setDelEmbeddingsListener(ActionListener l) {}
+        @Override public void setLoadEmbeddingsListener(ActionListener l) {}
+        @Override public void setSendChatListener(ActionListener l) {}
+        @Override public void setRAGBarListener(ActionListener l) {}
+        @Override public JPanel getSidebarPanel() {return sidebarPanel;}
+        @Override public String getChatInput() {return chatInputField.getText();}
+        @Override public void setChatResponse(String text) {}
+        @Override public void addChatResponse(String text) {}
+        @Override public void clearChatInput() {}
+        @Override public void toggleSidebar() {}
 }

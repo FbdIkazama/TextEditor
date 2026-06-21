@@ -23,10 +23,12 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     /* Main UI components */
     private JTextArea textArea;
     private JMenuBar menuBar;
+    private JToolBar toolBar;
     private JMenu fileMenu;
     private JMenu editMenu;
     private JMenu toolsMenu;
     private JMenu AIMenu;
+    private JPanel topContainerPanel;
 
     /* File Menu options */
     private JMenuItem newFileOption;
@@ -46,14 +48,25 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     private JButton prevFind;
     private JButton nextFind;
     private JTextField findText;
-    private JLabel findConter;
+    private JLabel findCounter;
     private JTextField replaceText;
     private JMenuItem findOption;
     private JButton replaceAllButton;
     private JButton replaceCurrentButton;
 
     /* AI tools */
-    private JMenuItem resumeGemini;
+    private JMenuItem resumeAI;
+    private JMenuItem grammarFixAI;
+    private JMenuItem autocompleteAI;
+    private JButton textToEmbedding;
+    private JButton openRAGSidebar;
+    private JButton delMetadata;
+
+    /* AI Sidebar */
+    private JPanel sidebarPanel;
+    private JTextArea chatResponseArea;
+    private JTextField chatInputField;
+    private JButton sendChatButton;
 
     private static final int WIDTH = 1000;
     private static final int HEIGHT = 700;
@@ -67,6 +80,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         
         textArea = new JTextArea();
         menuBar = new JMenuBar();
+        toolBar = new JToolBar();
         fileMenu = new JMenu("File");
         editMenu = new JMenu("Edit");
         toolsMenu = new JMenu("Tools"); 
@@ -86,6 +100,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         redoItem = new JMenuItem("Redo");
         undoItem = new JMenuItem("Undo");
 
+        topContainerPanel = new JPanel();
         findPanel = new JPanel();
         prevFind = new JButton("Prev");
         nextFind = new JButton("Next");
@@ -93,7 +108,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         findText.setText("Find");
         findText.setFont(new Font("Arial", Font.ITALIC, 12));
         findText.setForeground(Color.GRAY);
-        findConter = new JLabel();
+        findCounter = new JLabel();
         replaceText = new JTextField((int)(getBounds().width*0.015));
         replaceText.setText("Replace");
         replaceText.setFont(new Font("Arial", Font.ITALIC, 12));
@@ -113,22 +128,79 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         replaceCurrentButton.setToolTipText("Replace");
         replaceCurrentButton.setBorderPainted(false);
 
-        resumeGemini = new JMenuItem("Resume...");
-        resumeGemini.setToolTipText("Resume the text focusing on key points");
+        resumeAI = new JMenuItem("Summarize");
+        resumeAI.setToolTipText("Ask AI to create a summary of the text focusing on key points");
+        grammarFixAI = new JMenuItem("Fix Grammar");
+        grammarFixAI.setToolTipText("Ask AI to highlight any grammar issue");
+        autocompleteAI = new JMenuItem("Autocomplete");
+        autocompleteAI.setToolTipText("Ask AI for a hint based on the context");
+        delMetadata = new JButton();
+        delMetadata.setToolTipText("Remove metadata related to a file");
+        delMetadata.setIcon(resourcesByUsage.get(ResourcesKeywords.del_metadata)); 
+        textToEmbedding = new JButton();
+        textToEmbedding.setToolTipText("Load a file and creates its embedding");
+        textToEmbedding.setIcon(resourcesByUsage.get(ResourcesKeywords.load_embeddings));
+        openRAGSidebar = new JButton();
+        openRAGSidebar.setToolTipText("Open/Close the sidebar used to ask RAG questions");
+        openRAGSidebar.setIcon(resourcesByUsage.get(ResourcesKeywords.open_assistant));
+
+        sidebarPanel = new JPanel(new BorderLayout());
+        sidebarPanel.setPreferredSize(new Dimension(300, 0));
+        sidebarPanel.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Color.LIGHT_GRAY));
+
+        chatResponseArea = new JTextArea();
+        chatResponseArea.setEditable(false);
+        chatResponseArea.setLineWrap(true);
+        chatResponseArea.setWrapStyleWord(true);
+        chatResponseArea.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        chatResponseArea.setText("Ask anything you need!");
+
+        JScrollPane scrollResponse = new JScrollPane(chatResponseArea);
+        scrollResponse.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        JPanel inputPanel = new JPanel(new BorderLayout(5, 0));
+        inputPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        
+        chatInputField = new JTextField();
+        chatInputField.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        
+        sendChatButton = new JButton("Ask");
+        
+        inputPanel.add(chatInputField, BorderLayout.CENTER);
+        inputPanel.add(sendChatButton, BorderLayout.EAST);
+
+        sidebarPanel.add(scrollResponse, BorderLayout.CENTER);
+        sidebarPanel.add(inputPanel, BorderLayout.SOUTH);
+
+        toolBar.setPreferredSize(new Dimension(this.getWidth(),32));
+        toolBar.setFloatable(false);
+
+        toolBar.add(Box.createHorizontalGlue());
+        toolBar.add(delMetadata);
+        toolBar.add(Box.createRigidArea(new Dimension(5, 0)));
+        toolBar.add(textToEmbedding);
+        toolBar.add(Box.createRigidArea(new Dimension(5, 0)));
+        toolBar.add(openRAGSidebar);
+        toolBar.add(Box.createRigidArea(new Dimension(5, 0)));
+
+        topContainerPanel.setLayout(new BoxLayout(topContainerPanel, BoxLayout.Y_AXIS));
+        topContainerPanel.add(toolBar);
 
         findPanel.add(prevFind);
         findPanel.add(nextFind);
         findPanel.add(findText);
-        findPanel.add(findConter);
+        findPanel.add(findCounter);
         findPanel.add(replaceText);
         findPanel.add(replaceCurrentButton);
         findPanel.add(replaceAllButton);
-        findConter.setVisible(false);
-        add(findPanel, BorderLayout.NORTH);
+        findCounter.setVisible(false);
         findPanel.setVisible(false);
+        topContainerPanel.add(findPanel);
 
+        add(topContainerPanel, BorderLayout.NORTH);
         JScrollPane scrollPane = new JScrollPane(textArea);
         textArea.getCaret().setSelectionVisible(true);
+        textArea.setFont(new Font("Comic Sans", 0, 20));
         add(scrollPane, BorderLayout.CENTER);
 
         menuBar.add(fileMenu);
@@ -149,7 +221,9 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         toolsMenu.add(findOption);
 
         menuBar.add(AIMenu);
-        AIMenu.add(resumeGemini);
+        AIMenu.add(resumeAI);
+        AIMenu.add(grammarFixAI);
+        AIMenu.add(autocompleteAI);
 
         setJMenuBar(menuBar);
 
@@ -159,8 +233,6 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         cutOption.setEnabled(false);
         setVisible(true);
     }
-
-
 
     /* Get the current text area object */
     public JTextArea getTextArea() {
@@ -184,7 +256,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
 
     /* Change the find counter text of Find feature */
     public JLabel getFindCounter() {
-        return this.findConter;
+        return this.findCounter;
     }
 
     /* Handles the file choosing window, returns null pointer if Cancel is pressed */
@@ -226,6 +298,60 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         add(splitPane, BorderLayout.CENTER);
         revalidate();
         repaint();
+    }
+
+    /* Toggle trigger to show/hide RAG sidebar */
+    public void toggleSidebar() {
+        if (sidebarPanel.getParent() == null) {
+            this.add(sidebarPanel, BorderLayout.EAST);
+        } else {
+            this.remove(sidebarPanel);
+        }
+        this.revalidate();
+        this.repaint();
+    }
+
+    /* Method to enable/disable AI tools */
+    public void setAIToolsState(boolean state) {
+        resumeAI.setEnabled(state);
+        grammarFixAI.setEnabled(state);
+        autocompleteAI.setEnabled(state);
+        delMetadata.setEnabled(state);
+        textToEmbedding.setEnabled(state);
+        openRAGSidebar.setEnabled(state);
+
+        if (!state) {
+            resumeAI.setToolTipText("Starting AI Engine...");
+            grammarFixAI.setToolTipText("Starting AI Engine...");
+            autocompleteAI.setToolTipText("Starting AI Engine...");
+            delMetadata.setToolTipText("Starting AI Engine...");
+            textToEmbedding.setToolTipText("Starting AI Engine...");
+            openRAGSidebar.setToolTipText("Starting AI Engine...");
+            AIMenu.setToolTipText("Starting AI Engine...");
+        } else {
+            resumeAI.setToolTipText("Ask AI to create a summary of the text focusing on key points");
+            grammarFixAI.setToolTipText("Ask AI to highlight any grammar issue");
+            autocompleteAI.setToolTipText("Ask AI for a hint based on the context");
+            delMetadata.setToolTipText("Remove metadata related to a file");
+            textToEmbedding.setToolTipText("Load a file and creates its embedding");
+            openRAGSidebar.setToolTipText("Open/Close the sidebar used to ask RAG questions");
+            AIMenu.setToolTipText("AI Tools Ready");
+        }
+    }
+
+    /* Useful getter methods to handle RAG sidebar */
+    public JPanel getSidebarPanel() {return sidebarPanel;}
+    public String getChatInput() {return chatInputField.getText();}
+    public void setChatResponse(String text) {
+        chatResponseArea.setText(text);
+    }
+    public void addChatResponse(String text) {chatResponseArea.append(text);}
+    public void clearChatInput() {chatInputField.setText("");}
+
+    /* Add listeners to send RAG questions to AI */
+    public void setSendChatListener(ActionListener listener) {
+        sendChatButton.addActionListener(listener);
+        chatInputField.addActionListener(listener);
     }
 
     /* Add a new listener that reacts on new file creation */
@@ -374,6 +500,26 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
 
     /* Adds AI resume listener */
     public void setResumeListener(ActionListener resumeListener) {
-        this.resumeGemini.addActionListener(resumeListener);
+        this.resumeAI.addActionListener(resumeListener);
+    }
+
+    public void setGrammarListener(ActionListener grammarListener) {
+        this.grammarFixAI.addActionListener(grammarListener);
+    }
+
+    public void setAutocompleteListener(ActionListener autocompleteListener) {
+        this.autocompleteAI.addActionListener(autocompleteListener);
+    }
+
+    public void setDelEmbeddingsListener(ActionListener delEmbeddingListener) {
+        this.delMetadata.addActionListener(delEmbeddingListener);
+    }
+
+    public void setLoadEmbeddingsListener(ActionListener embeddingListener) {
+        this.textToEmbedding.addActionListener(embeddingListener);
+    }
+
+    public void setRAGBarListener(ActionListener sidebarRAGListener) {
+        this.openRAGSidebar.addActionListener(sidebarRAGListener);
     }
 }

@@ -6,6 +6,7 @@ import java.awt.event.FocusListener;
 import javax.swing.Action;
 
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.event.CaretListener;
@@ -56,5 +57,18 @@ public interface ViewEditor {
     void setCutListener(ActionListener cutListener);
     void setCaretListener(CaretListener caretListener);
 
+    void setAIToolsState(boolean state);
     void setResumeListener(ActionListener resumeListener);
+    void setGrammarListener(ActionListener grammarListener);
+    void setAutocompleteListener(ActionListener autocompletListener);
+    void setDelEmbeddingsListener(ActionListener delEmbeddingListener);
+    void setLoadEmbeddingsListener(ActionListener textToEmbeddingListener);
+    void setSendChatListener(ActionListener sendRAGListener);
+    void setRAGBarListener(ActionListener openRAGbActionListener);
+    JPanel getSidebarPanel();
+    String getChatInput();
+    void setChatResponse(String text);
+    void addChatResponse(String text);
+    void clearChatInput();
+    void toggleSidebar();
 }
