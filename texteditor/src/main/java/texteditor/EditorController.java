@@ -24,7 +24,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+
 
 import javax.swing.JOptionPane;
 import javax.swing.JTextArea;
@@ -41,6 +41,7 @@ public class EditorController {
     private static EditorController instance;
     private HTTPClient aiClient = new HTTPClient();
     private Process pythonServerProcess;
+    private Process ollamaServerProcess;
 
     private HistoryCaretaker history = new HistoryCaretaker();
     private boolean isRestoring = false;
@@ -215,12 +216,11 @@ public class EditorController {
         window.setRedoListener(event -> onUndoRedo("redo"));  
 
         window.setResumeListener(event -> {
-            askAIToResume();
+            if (!window.getTextArea().getText().isEmpty()) askAIToResume();
         });
 
         window.setGrammarListener(event -> {
-            askAIGrammarFix();
-            
+            if (!window.getTextArea().getText().isEmpty()) askAIGrammarFix();
         });
 
         window.setDelEmbeddingsListener(event -> {
@@ -236,10 +236,11 @@ public class EditorController {
         });
 
         window.setSendChatListener(event -> {
-            askRAG();
+            if (!window.getChatInput().isEmpty()) askRAG();
         });
-
+        
         ensurePythonServerRunning();
+        //ensureOllamaServerRunning();
         updateState();
     }
 
@@ -368,13 +369,13 @@ public class EditorController {
             return;
         }
 
-        window.setAIToolsState(false);
+        javax.swing.SwingUtilities.invokeLater(() -> window.setAIToolsState(false));
 
         CompletableFuture.runAsync(() -> {
             try {
                 System.out.println("Loading python server...");
-                String venvPythonPath = "c:\\Users\\alber\\Desktop\\Coding\\TextEditor\\.venv\\Scripts\\python.exe";
-                String scriptPath = "c:\\Users\\alber\\Desktop\\Coding\\TextEditor\\texteditor\\ai_service\\main.py";
+                String venvPythonPath = ".venv/Scripts/python.exe";
+                String scriptPath = "texteditor/ai_service/main.py";
 
                 ProcessBuilder pb = new ProcessBuilder(venvPythonPath, scriptPath);
                 pb.redirectErrorStream(true);
@@ -393,7 +394,7 @@ public class EditorController {
                     try {
                         Socket socket = new Socket();
                         socket.connect(new InetSocketAddress("127.0.0.1", 8000));
-                        window.setAIToolsState(true);
+                        javax.swing.SwingUtilities.invokeLater(() -> window.setAIToolsState(true));
                         socket.close();
                         break;
                     } catch (IOException e) {
@@ -415,16 +416,80 @@ public class EditorController {
         });
     }
 
+    public void ensureOllamaServerRunning() {
+        CompletableFuture.runAsync(() -> {
+            try {
+                System.out.println("Loading ollama server...");
+
+                String ollamaPath = System.getenv("OLLAMA_PATH");
+
+                ProcessBuilder pbOllama = new ProcessBuilder(ollamaPath);
+                pbOllama.redirectErrorStream(true);
+                pbOllama.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+                ollamaServerProcess = pbOllama.start();
+
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    try {
+                        if (ollamaServerProcess != null && ollamaServerProcess.isAlive()) {
+                            System.out.println("Stopping Ollama Service...");
+                            
+                            ollamaServerProcess.descendants().forEach(ProcessHandle::destroyForcibly);
+                            ollamaServerProcess.destroyForcibly();
+                        }
+
+                        new ProcessBuilder("taskkill", "/F", "/T", "/IM", "ollama.exe")
+                            .start()
+                            .waitFor();
+
+                        new ProcessBuilder("taskkill", "/F", "/T", "/IM", "ollama app.exe")
+                            .start()
+                            .waitFor();
+
+                    } catch (Exception e) {
+                        System.err.println("Ollama can't be stopped: " + e.getMessage());
+                    }
+                }));
+
+                while (true) {
+                    try {
+                        Socket socket = new Socket();
+                        socket.connect(new InetSocketAddress("127.0.0.1", 11434));
+                        javax.swing.SwingUtilities.invokeLater(() -> window.setAIToolsState(true));
+                        System.out.println("Ollama server running on " + socket.getPort());
+                        socket.close();
+                        break;
+                    } catch (IOException e) {
+                        System.out.println("Ollama connection failed. New try...");
+                        try {
+                            Thread.sleep(200);
+                        } catch (InterruptedException i) {
+                            System.out.println("Sleeping interrupted");
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                    javax.swing.SwingUtilities.invokeLater(() -> {
+                    javax.swing.JOptionPane.showMessageDialog(null, 
+                        "Failed to start local Ollama server.", "Startup Error", 
+                        javax.swing.JOptionPane.ERROR_MESSAGE);
+                });
+            }
+        });
+    }
+
     /* Request to AI API throught python server to resume the text contained into the main text area.
     *  The text area is then being splitted showing both original text and ai generated text. */
     public void askAIToResume() {
         String textToResume = "Summarize the following text focusing on key points. "
-                    + "Do not use introductions or greetings. Return ONLY the summary. Return the summary in the same language.\n\n" 
+                    + "Return ONLY a valid JSON array of objects, without markdown formatting or comments. "
+                    + "Do not use introductions or greetings. Each object must have exactly two keys: 'summary' which is the summary of the text in the same language." 
+                    + "'status' a confirmation of correctness of the request (200 if ok, 500 otherwise).\n\n" 
                     + "Text:\n" 
                     + window.getText();
         
         // Loading UI to be implemented //
-        //window.showSplitView("Summarizing...");
+        window.showSplitView("Summarizing...");
 
         aiClient.sendPrompt(
             textToResume, 
@@ -432,7 +497,11 @@ public class EditorController {
             // Success callback action performed when the AI service responded as expected.
             (reply) -> {
                 javax.swing.SwingUtilities.invokeLater(() -> {
-                    window.showSplitView(reply);
+                    System.out.println(reply);
+                    JsonArray summaries = stringToJson(reply);
+                    String summary = summaries.getValuesAs(JsonObject.class).get(0).getString("summary");
+
+                    window.showSplitView(summary);
                     System.out.println("Success callback!");
                 });
             },
@@ -440,8 +509,8 @@ public class EditorController {
             (error) -> {
                 javax.swing.SwingUtilities.invokeLater(() -> {
                     javax.swing.JOptionPane.showMessageDialog(null, 
-                        "Connection error: " + error.getMessage(), 
-                        "AI network error", 
+                        "Connection error: " + error.getMessage(),
+                        "AI network error",
                         javax.swing.JOptionPane.ERROR_MESSAGE);
                 });
             }

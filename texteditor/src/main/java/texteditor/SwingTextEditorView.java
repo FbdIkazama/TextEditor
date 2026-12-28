@@ -67,6 +67,7 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
     private JTextArea chatResponseArea;
     private JTextField chatInputField;
     private JButton sendChatButton;
+    private JTextArea sliptViewAiArea;
 
     private static final int WIDTH = 1000;
     private static final int HEIGHT = 700;
@@ -143,6 +144,10 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         openRAGSidebar = new JButton();
         openRAGSidebar.setToolTipText("Open/Close the sidebar used to ask RAG questions");
         openRAGSidebar.setIcon(resourcesByUsage.get(ResourcesKeywords.open_assistant));
+        sliptViewAiArea = new JTextArea();
+        sliptViewAiArea.setEditable(false);
+        sliptViewAiArea.setLineWrap(true);
+        sliptViewAiArea.setWrapStyleWord(true);
 
         sidebarPanel = new JPanel(new BorderLayout());
         sidebarPanel.setPreferredSize(new Dimension(300, 0));
@@ -278,24 +283,21 @@ public class SwingTextEditorView extends JFrame implements ViewEditor {
         return null;
     }
 
-    public void showSplitView(String aiResponse) {
-        Component centerComponent = ((BorderLayout) getContentPane().getLayout()).getLayoutComponent(BorderLayout.CENTER);
-        if (centerComponent != null) {
-            remove(centerComponent);
+    public void showSplitView(String text) {
+        sliptViewAiArea.setText(text);
+
+        LayoutManager layout = getContentPane().getLayout();
+        Component centerComponent = ((BorderLayout) layout).getLayoutComponent(this, BorderLayout.CENTER);
+
+        if (!(centerComponent instanceof JSplitPane)) {
+            JScrollPane scrollOriginal = new JScrollPane(textArea);
+            JScrollPane scrollAi = new JScrollPane(sliptViewAiArea);
+
+            JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, scrollOriginal, scrollAi);
+            splitPane.setResizeWeight(0.5);
+            add(splitPane, BorderLayout.CENTER);
         }
 
-        JTextArea aiArea = new JTextArea(aiResponse);
-        aiArea.setEditable(false);
-        aiArea.setLineWrap(true);
-        aiArea.setWrapStyleWord(true);
-
-        JScrollPane scrollOriginal = new JScrollPane(textArea);
-        JScrollPane scrollAi = new JScrollPane(aiArea);
-
-        JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, scrollOriginal, scrollAi);
-        splitPane.setResizeWeight(0.5);
-
-        add(splitPane, BorderLayout.CENTER);
         revalidate();
         repaint();
     }

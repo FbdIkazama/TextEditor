@@ -1,2 +1,15 @@
-.env
+# Python & Environment
 .venv/
+__pycache__/
+*.pyc
+.env
+
+# Java / Maven
+texteditor/target/
+*.class
+
+# Local Vector Database & User Data
+**/chroma_db_data/
+
+# IDE
+.vscode/

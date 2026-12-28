@@ -7,18 +7,21 @@ from google import genai
 from google.genai import types
 import os
 import pathlib
+import requests
 
 load_dotenv()
 
 resources_path = str(pathlib.Path(__file__).parent.parent) + "\\src\\main\\resources"
 
 # ChromaDB setup
-
 chroma_client = chromadb.PersistentClient(path=resources_path + "\\chroma_db_data")
 collection = chroma_client.get_or_create_collection(name="user_knowledge_base")
 
 # LLM API setup
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+# Local Ollama URL
+ollama_url = "http://localhost:11434/api/generate"
 
 app = FastAPI()
 
@@ -38,6 +41,27 @@ class RAGRequest(BaseModel):
 
 class DeleteRequest(BaseModel):
     filename: str
+
+class RAGRequest(BaseModel):
+    prompt: str
+
+@app.post("/local_ai/ask")
+async def ask_local_model(request: RAGRequest):
+    try:
+        payload = {"model": "gemma4",
+                   "prompt": request.prompt,
+                   "stream": False
+                   }
+
+        response = requests.post(ollama_url, json = payload)
+
+        if response.status_code == 200:
+            response_data = response.json()
+            return {"reply": response_data["response"], "status": "success"}
+        else:
+            return {"reply": f"Server error: {response.status_code}", "status": "error"}
+    except Exception as e:
+        return {"reply": f"Connection error: {str(e)}", "status": "error"}
 
 @app.post("/gemini/delete_document")
 async def delete_document(request: DeleteRequest):
